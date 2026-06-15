@@ -13,6 +13,7 @@
 #include "data_defs.h"
 #include "event_loops.h"
 #include "app_rgb.h"
+#include "app_companion_presence_policy.h"
 
 
 
@@ -124,37 +125,55 @@ static void __event_handler(void *handler_args, esp_event_base_t base, int32_t i
 
     //notify screen
     memset(&info, 0, sizeof(info));
+    app_companion_presence_policy_on_detection();
+    info.companion_presence_processed = true;
+    info.companion_alert_allowed = app_companion_presence_policy_should_allow_alert();
+
+    bool suppress_repeated_alarm = app_companion_presence_policy_should_suppress_repeated_alarm();
+    bool allow_alarm_event = app_companion_presence_should_allow_alarm_event();
+
     info.duration = p_params->duration;
     info.is_show_img = p_params->img;
     info.is_show_text = p_params->text;
-    if( info.is_show_img ) {
-        info.img.p_buf = p_data->img_small.p_buf;
-        info.img.time = p_data->img_small.time;
-        info.img.len = p_data->img_small.len;
-        img_small_used = true;
-    }
-    if( info.is_show_text ) {
-        info.text.p_buf = p_data->text.p_buf;
-        info.text.len = p_data->text.len;
-        text_used = true;
+
+    if(suppress_repeated_alarm) {
+        ESP_LOGI(TAG, "Companion repeated alarm side effects suppressed");
     }
 
-    ret = esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE,  \
-                                    VIEW_EVENT_ALARM_ON, &info, sizeof(info), portMAX_DELAY);
-    if( ret != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to post alram on event");
-        tf_data_image_free(&info.img);
-        tf_data_buf_free(&info.text);
+    if(allow_alarm_event) {
+        ESP_LOGI(TAG, "local_alarm: first companion detection; posting VIEW_EVENT_ALARM_ON");
+        if( info.is_show_img ) {
+            info.img.p_buf = p_data->img_small.p_buf;
+            info.img.time = p_data->img_small.time;
+            info.img.len = p_data->img_small.len;
+            img_small_used = true;
+        }
+        if( info.is_show_text ) {
+            info.text.p_buf = p_data->text.p_buf;
+            info.text.len = p_data->text.len;
+            text_used = true;
+        }
+
+        ret = esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE,  \
+                                        VIEW_EVENT_ALARM_ON, &info, sizeof(info), portMAX_DELAY);
+        if( ret != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to post alram on event");
+            tf_data_image_free(&info.img);
+            tf_data_buf_free(&info.text);
+        }
+    } else {
+        ESP_LOGI(TAG, "local_alarm: repeated companion detection; suppressing VIEW_EVENT_ALARM_ON");
+        ESP_LOGI(TAG, "local_alarm: repeated companion detection; keeping detecting loop");
     }
 
-    if(p_params->rgb) {
+    if(p_params->rgb && !suppress_repeated_alarm) {
         // TODO RGB ON
         ESP_LOGI(TAG, "RGB ON");
         p_module_ins->is_rgb_on = true;
         app_rgb_set(ALARM, RGB_BLINK_RED);
     }
 
-    if(p_params->sound) {
+    if(p_params->sound && !suppress_repeated_alarm) {
         ESP_LOGI(TAG, "SOUND ON");
         FILE *fp = NULL;
         esp_err_t status = ESP_FAIL;

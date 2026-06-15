@@ -34,6 +34,8 @@ struct tf_module_local_alarm_info
     bool is_show_img;
     struct  tf_data_buf text;
     bool is_show_text;
+    bool companion_presence_processed;
+    bool companion_alert_allowed;
 };
 
 typedef struct tf_module_local_alarm

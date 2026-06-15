@@ -1,13 +1,17 @@
 #include "view_alarm.h"
+#include "app_companion_screen_policy.h"
 #include "ui/ui.h"
 #include "ui_manager/pm.h"
 #include "ui_manager/event.h"
+#include "esp_log.h"
 #include "esp_timer.h"
 #include "data_defs.h"
 
 #include <mbedtls/base64.h>
 #include "esp_jpeg_dec.h"
 #include "util.h"
+
+static const char *TAG = "view_alarm";
 
 uint8_t emoticon_disp_id = 0;
 uint8_t view_alarm_status = 0;
@@ -215,7 +219,15 @@ int view_alarm_on(struct tf_module_local_alarm_info *alarm_st)
 
     // turn the page to view live
     if ((lv_scr_act() != ui_Page_ViewLive) && (g_avarlive == 0)){
-        lv_group_focus_obj(ui_Page_ViewLive);
+        if (app_companion_screen_policy_should_suppress_camera_preview())
+        {
+            ESP_LOGI(TAG, "Auto camera preview suppressed for companion detection");
+        }
+        else
+        {
+            ESP_LOGI(TAG, "Opening camera preview for original/manual alarm flow");
+            lv_group_focus_obj(ui_Page_ViewLive);
+        }
     }
     // clear alarm text
     lv_label_set_text(ui_viewtext, "");

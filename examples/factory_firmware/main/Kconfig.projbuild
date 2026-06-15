@@ -28,6 +28,153 @@ menu "Factory Firmware Example Configuration"
         help
             Enable start taskflow from spiffs file default file name is taskflow.json
 
+    config APP_AVATAR_CONTROLLER_DEMO
+        bool "Enable avatar controller demo cycle"
+        default n
+        help
+            Cycles the avatar through the app_avatar_controller states for manual device testing.
+            Keep disabled for normal firmware behavior.
+
+    config APP_COMPANION_MODE_BOOT
+        bool "Boot directly into companion avatar mode"
+        default n
+        help
+            Opens the avatar screen on boot and shows the companion greeting before returning to standby.
+            Keep disabled to preserve the original boot/navigation behavior.
+
+    menuconfig APP_COMPANION_AUTORUN
+        bool "Enable companion local task autorun"
+        default n
+        help
+            Starts one existing local taskflow after boot by posting the same local task start event used by the menu.
+            This does not change screens or replace menu-based task selection.
+
+    if APP_COMPANION_AUTORUN
+        choice APP_COMPANION_AUTORUN_TASK
+            prompt "Companion autorun local task"
+            default APP_COMPANION_AUTORUN_TASK_HUMAN
+            help
+                Select the built-in local taskflow to start automatically after boot.
+
+            config APP_COMPANION_AUTORUN_TASK_HUMAN
+                bool "Human/person detection"
+
+            config APP_COMPANION_AUTORUN_TASK_PET
+                bool "Pet detection"
+
+            config APP_COMPANION_AUTORUN_TASK_GESTURE
+                bool "Gesture detection"
+        endchoice
+
+        config APP_COMPANION_AUTORUN_START_DELAY_MS
+            int "Companion autorun start delay in milliseconds"
+            default 10000
+            range 1000 60000
+            help
+                Delay before posting the local task start event, allowing normal boot and UI initialization to settle.
+
+        config APP_COMPANION_AUTORUN_RETRY_ON_STOP
+            bool "Retry companion autorun after stop"
+            default n
+            help
+                Reserved for a future conservative retry policy. Keep disabled to avoid fighting manual menu task control.
+
+        config APP_COMPANION_AUTORUN_RETRY_DELAY_MS
+            int "Companion autorun retry delay in milliseconds"
+            default 30000
+            range 5000 300000
+            depends on APP_COMPANION_AUTORUN_RETRY_ON_STOP
+            help
+                Delay for future retry-on-stop behavior.
+    endif
+
+    menuconfig APP_COMPANION_SCREEN_POLICY
+        bool "Enable companion screen policy"
+        default n
+        help
+            Enables conservative companion avatar screen transitions while preserving the original menu and taskflow navigation.
+            This policy does not start or stop camera, taskflows, storage, models, or boot screen behavior.
+
+    if APP_COMPANION_SCREEN_POLICY
+        config APP_COMPANION_SCREEN_IDLE_TIMEOUT_MS
+            int "Companion screen idle timeout in milliseconds"
+            default 20000
+            range 1000 300000
+            help
+                Inactivity period before the companion policy may return the home/menu screen to avatar standby.
+
+        config APP_COMPANION_SCREEN_USER_GRACE_MS
+            int "Companion screen user interaction grace in milliseconds"
+            default 10000
+            range 1000 300000
+            help
+                Minimum grace period after LVGL input, menu, settings, or task preview activity before visual avatar updates are allowed.
+
+        config APP_COMPANION_SCREEN_SHOW_ON_DETECTION
+            bool "Show companion detected state on detection"
+            default y
+            help
+                Allows alarm/detection events to show the avatar detected state after the user grace window has elapsed.
+
+        config APP_COMPANION_SCREEN_RETURN_TO_AVATAR_ON_IDLE
+            bool "Return to avatar on idle"
+            default y
+            help
+                Allows the companion policy to return the home/menu screen to avatar standby after the idle timeout.
+
+        config APP_COMPANION_SUPPRESS_AUTO_CAMERA_PREVIEW
+            bool "Suppress automatic camera preview on companion detection"
+            default y
+            help
+                Prevents companion autorun alarm detections from automatically switching from avatar view to camera preview.
+                Manual task preview navigation remains available.
+
+        config APP_COMPANION_DETECTION_REACTION_COOLDOWN_MS
+            int "Companion detection reaction cooldown in milliseconds"
+            default 60000
+            range 0 3600000
+            help
+                Legacy visual cooldown retained for sdkconfig compatibility. Companion visual suppression is handled by
+                the presence hysteresis policy when enabled.
+
+        config APP_COMPANION_DETECTION_GESTURE_DURATION_MS
+            int "Companion detection gesture duration in milliseconds"
+            default 3000
+            range 100 60000
+            help
+                Duration to hold the companion detected avatar state before returning to the detecting loop while
+                person presence or an active detection task remains, or standby when no activity remains.
+
+        config APP_COMPANION_PRESENCE_HYSTERESIS
+            bool "Enable companion presence hysteresis"
+            default y
+            help
+                Tracks generic person-present state so repeated detections of a continuously visible person do not retrigger companion alert reactions.
+
+        config APP_COMPANION_PRESENCE_ABSENCE_TIMEOUT_MS
+            int "Companion presence absence timeout in milliseconds"
+            default 8000
+            range 1000 300000
+            depends on APP_COMPANION_PRESENCE_HYSTERESIS
+            help
+                Time without detections before the companion policy treats the person as absent and allows the next detection to alert again.
+
+        config APP_COMPANION_PRESENCE_ALERT_MIN_INTERVAL_MS
+            int "Companion presence alert minimum interval in milliseconds"
+            default 30000
+            range 0 3600000
+            depends on APP_COMPANION_PRESENCE_HYSTERESIS
+            help
+                Safety guard that suppresses alerts when the previous allowed alert happened more recently than this interval.
+
+        config APP_COMPANION_SUPPRESS_REPEATED_ALARM
+            bool "Suppress repeated companion alarm side effects"
+            default y
+            depends on APP_COMPANION_PRESENCE_HYSTERESIS
+            help
+                In companion autorun mode, skips repeated local alarm RGB/audio/avatar side effects while detection continues running.
+    endif
+
     config ENABLE_TEST_ENV
         bool "Test Env"
         default n

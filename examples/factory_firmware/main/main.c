@@ -29,6 +29,16 @@
 #include "util.h"
 #include "app_ota.h"
 #include "app_taskflow.h"
+#include "app_avatar_controller.h"
+#ifdef CONFIG_APP_COMPANION_AUTORUN
+#include "app_companion_autorun.h"
+#endif
+#ifdef CONFIG_APP_COMPANION_SCREEN_POLICY
+#include "app_companion_screen_policy.h"
+#endif
+#ifdef CONFIG_APP_COMPANION_MODE_BOOT
+#include "app_companion_mode.h"
+#endif
 #include "view.h"
 #include "app_sensor.h"
 
@@ -174,6 +184,7 @@ void app_init(void)
     app_sensecraft_init();
     app_ota_init();
     app_taskflow_init();
+    app_avatar_controller_init();
     app_voice_interaction_init();
     app_wifi_init();
     app_time_init();
@@ -181,6 +192,12 @@ void app_init(void)
     app_ble_init();
     app_cmd_init();
     app_sensor_init();
+#ifdef CONFIG_APP_COMPANION_AUTORUN
+    app_companion_autorun_init();
+#endif
+#ifdef CONFIG_APP_COMPANION_SCREEN_POLICY
+    app_companion_screen_policy_init();
+#endif
 }
 
 void task_app_init(void *p_arg)
@@ -189,6 +206,18 @@ void task_app_init(void *p_arg)
     view_init();
 
     app_init();
+#ifdef CONFIG_APP_COMPANION_AUTORUN
+    ESP_LOGI(TAG, "CONFIG_APP_COMPANION_AUTORUN enabled: scheduling local task autorun");
+    app_companion_autorun_start();
+#endif
+#ifdef CONFIG_APP_COMPANION_SCREEN_POLICY
+    ESP_LOGI(TAG, "CONFIG_APP_COMPANION_SCREEN_POLICY enabled: starting companion screen policy");
+    app_companion_screen_policy_start();
+#endif
+#ifdef CONFIG_APP_COMPANION_MODE_BOOT
+    ESP_LOGI(TAG, "CONFIG_APP_COMPANION_MODE_BOOT enabled: starting companion mode");
+    app_companion_mode_start();
+#endif
     esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_INFO_OBTAIN, NULL, 0, pdMS_TO_TICKS(10000));
 
     esp_event_handler_register_with(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_SHUTDOWN, __app_event_loop_handler, NULL);

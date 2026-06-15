@@ -21,6 +21,7 @@
 #include "storage.h"
 #include "app_png.h"
 #include "app_rgb.h"
+#include "app_companion_presence_policy.h"
 #include "sensecap-watcher.h"
 #include "task_flow_engine/include/tf.h"
 
@@ -239,6 +240,11 @@ static void async_emoji_switch_scr(void *arg)
 static uint32_t emoji_period[] = {200, 1000, 2000, 500};
 static uint8_t  emoji_count = 0;
 static uint32_t eomji_interval = 500;
+
+static bool emoji_timer_is_running(uint8_t emoji_type)
+{
+    return g_timer != NULL && emoji_user_data == emoji_type;
+}
 
 static void emoji_timer_callback(lv_timer_t *timer)
 {
@@ -661,6 +667,13 @@ void revbc_cb(lv_event_t *e)
 void viewac_cb(lv_event_t *e)
 {
     ESP_LOGI(CLICK_TAG, "viewac_cb");
+    if(g_alarm_p == 0)
+    {
+        lv_pm_open_page(g_main, &group_page_main, PM_ADD_OBJS_TO_GROUP, &ui_Page_Home, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Page_Home_screen_init);
+        lv_group_set_wrap(g_main, true);
+        return;
+    }
+
     if(g_guide_disable)
     {
         if(g_taskdown == 0)
@@ -695,6 +708,27 @@ void viewasl_cb(lv_event_t *e)
     if(lv_scr_act() == ui_Page_ViewAva || lv_scr_act() == ui_Page_ViewLive)lv_group_set_wrap(g_main, false);
     if (emoticon_disp_id == 1)
     {
+        if (app_companion_presence_should_suppress_detected_visual())
+        {
+            app_companion_presence_reaction_t reaction = app_companion_presence_policy_last_reaction();
+            if (reaction == APP_COMPANION_PRESENCE_REACTION_STILL_PRESENT)
+            {
+                ESP_LOGI(CLICK_TAG, "visual detected suppressed: person still present");
+            }
+            else
+            {
+                ESP_LOGI(CLICK_TAG, "visual detected suppressed: presence interval guard");
+            }
+            ESP_LOGI(CLICK_TAG, "keeping detecting loop instead of detected");
+            emoji_switch_scr = SCREEN_AVATAR;
+            if (emoji_timer_is_running(EMOJI_DETECTING))
+            {
+                return;
+            }
+            emoji_timer(EMOJI_DETECTING);
+            return;
+        }
+        ESP_LOGI(CLICK_TAG, "visual detected allowed: new presence");
         emoji_switch_scr = SCREEN_AVATAR;   // set the emoji display page to VIEWAVATAR
         emoji_timer(EMOJI_DETECTED); // Load timer for the "detected" animation when emoticon_disp_id is 1
     }
