@@ -4,6 +4,7 @@
 
 #ifdef CONFIG_APP_COMPANION_AUTORUN
 
+#include "app_companion_events.h"
 #include "data_defs.h"
 #include "esp_check.h"
 #include "esp_event.h"
@@ -87,6 +88,7 @@ static void start_timer_cb(void *arg)
 
     uint32_t task_id = selected_local_task_id();
     ESP_LOGI(TAG, "Starting local %s task via VIEW_EVENT_TASK_FLOW_START_BY_LOCAL", selected_local_task_name(task_id));
+    app_companion_events_publish_with_reason(APP_COMPANION_EVENT_TASK_STARTED, "autorun start");
 
     esp_err_t ret = esp_event_post_to(app_event_loop_handle,
                                       VIEW_EVENT_BASE,

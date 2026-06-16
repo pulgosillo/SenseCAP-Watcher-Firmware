@@ -7,6 +7,7 @@
 #include <inttypes.h>
 
 #include "app_companion_autorun.h"
+#include "app_companion_events.h"
 #include "app_companion_screen_policy.h"
 #include "esp_check.h"
 #include "esp_log.h"
@@ -53,6 +54,7 @@ static void update_absence_timeout(int64_t now_us)
                  (now_us - s_last_seen_us) / 1000,
                  CONFIG_APP_COMPANION_PRESENCE_ABSENCE_TIMEOUT_MS);
         ESP_LOGI(TAG, "person absent; next detection may trigger detected gesture");
+        app_companion_events_publish_with_reason(APP_COMPANION_EVENT_PERSON_LEFT, "presence absence timeout");
     }
 }
 
@@ -164,6 +166,8 @@ void app_companion_presence_policy_on_detection(void)
                  (now_us - s_last_alert_us) / 1000,
                  CONFIG_APP_COMPANION_PRESENCE_ALERT_MIN_INTERVAL_MS);
         ESP_LOGI(TAG, "repeated presence: detected gesture suppressed");
+        app_companion_events_publish_with_reason(APP_COMPANION_EVENT_PERSON_STILL_PRESENT, "presence min interval");
+        app_companion_events_publish_with_reason(APP_COMPANION_EVENT_ALARM_SUPPRESSED, "presence min interval");
         return;
     }
 
@@ -178,6 +182,7 @@ void app_companion_presence_policy_on_detection(void)
         ESP_LOGI(TAG, "new presence: detected gesture allowed");
         ESP_LOGI(TAG, "alert allowed");
         ESP_LOGI(TAG, "first alert allowed");
+        app_companion_events_publish_with_reason(APP_COMPANION_EVENT_PERSON_APPEARED, "presence detected");
         return;
     }
 
@@ -186,6 +191,8 @@ void app_companion_presence_policy_on_detection(void)
     s_last_reaction = APP_COMPANION_PRESENCE_REACTION_STILL_PRESENT;
     ESP_LOGI(TAG, "person still present; repeated alert suppressed");
     ESP_LOGI(TAG, "person still present; keeping detecting loop, detected gesture suppressed");
+    app_companion_events_publish_with_reason(APP_COMPANION_EVENT_PERSON_STILL_PRESENT, "presence repeated");
+    app_companion_events_publish_with_reason(APP_COMPANION_EVENT_ALARM_SUPPRESSED, "presence repeated");
 }
 
 bool app_companion_presence_policy_should_allow_alert(void)

@@ -30,6 +30,9 @@
 #include "app_ota.h"
 #include "app_taskflow.h"
 #include "app_avatar_controller.h"
+#ifdef CONFIG_APP_COMPANION_EVENT_BUS
+#include "app_companion_events.h"
+#endif
 #ifdef CONFIG_APP_COMPANION_AUTORUN
 #include "app_companion_autorun.h"
 #endif
@@ -185,6 +188,9 @@ void app_init(void)
     app_ota_init();
     app_taskflow_init();
     app_avatar_controller_init();
+#ifdef CONFIG_APP_COMPANION_EVENT_BUS
+    app_companion_events_init();
+#endif
     app_voice_interaction_init();
     app_wifi_init();
     app_time_init();

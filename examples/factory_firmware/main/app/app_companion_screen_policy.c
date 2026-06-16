@@ -9,6 +9,7 @@
 
 #include "app_avatar_controller.h"
 #include "app_companion_autorun.h"
+#include "app_companion_events.h"
 #include "app_companion_presence_policy.h"
 #include "data_defs.h"
 #include "esp_check.h"
@@ -208,6 +209,11 @@ static void suspend_for_user_grace(const char *reason, uint32_t inactive_ms, app
              screen_type_name(screen_type),
              inactive_ms,
              CONFIG_APP_COMPANION_SCREEN_USER_GRACE_MS);
+
+    if (is_menu_screen(screen_type))
+    {
+        app_companion_events_publish_with_reason(APP_COMPANION_EVENT_MENU_OPENED, reason);
+    }
 }
 
 static void update_user_context(uint32_t inactive_ms, app_companion_screen_type_t screen_type)
@@ -507,6 +513,7 @@ static void idle_timer_cb(void *arg)
              "Idle return to avatar from menu: inactive=%" PRIu32 " ms timeout=%d ms",
              inactive_ms,
              CONFIG_APP_COMPANION_SCREEN_IDLE_TIMEOUT_MS);
+    app_companion_events_publish_with_reason(APP_COMPANION_EVENT_MENU_IDLE, "idle menu timeout");
     execute_avatar_state(APP_AVATAR_STATE_STANDBY, "idle menu timeout", screen_type, inactive_ms);
 }
 
@@ -525,6 +532,7 @@ static void policy_view_event_handler(void *handler_args, esp_event_base_t base,
         case VIEW_EVENT_TASK_FLOW_START_CURRENT_TASK:
         case VIEW_EVENT_TASK_FLOW_RESUME:
             s_task_active = true;
+            app_companion_events_publish_with_reason(APP_COMPANION_EVENT_TASK_STARTED, "taskflow event");
             log_policy_state("taskflow active");
             break;
 
@@ -553,6 +561,9 @@ static void policy_view_event_handler(void *handler_args, esp_event_base_t base,
         case VIEW_EVENT_TASK_FLOW_ERROR:
             s_task_active = false;
             s_alarm_active = false;
+            app_companion_events_publish_with_reason(
+                id == VIEW_EVENT_TASK_FLOW_ERROR ? APP_COMPANION_EVENT_ERROR : APP_COMPANION_EVENT_TASK_STOPPED,
+                "taskflow stop/error");
             log_policy_state("taskflow stop/error");
             break;
 
