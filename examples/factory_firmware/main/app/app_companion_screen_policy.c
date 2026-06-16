@@ -741,6 +741,44 @@ bool app_companion_screen_policy_should_suppress_camera_preview(void)
     return true;
 }
 
+bool app_companion_screen_policy_can_mood_drive_avatar(void)
+{
+    uint32_t inactive_ms = 0;
+    app_companion_screen_type_t screen_type = APP_COMPANION_SCREEN_UNKNOWN;
+
+    if (!s_running)
+    {
+        ESP_LOGI(TAG, "Mood avatar drive denied because screen policy is not running");
+        return false;
+    }
+
+    if (!read_screen_context(&inactive_ms, &screen_type))
+    {
+        ESP_LOGW(TAG, "Mood avatar drive denied because screen context is unavailable");
+        return false;
+    }
+
+    if (is_avatar_screen(screen_type))
+    {
+        return true;
+    }
+
+    if (is_menu_screen(screen_type) &&
+        CONFIG_APP_COMPANION_SCREEN_RETURN_TO_AVATAR_ON_IDLE &&
+        user_grace_elapsed() &&
+        inactive_ms >= CONFIG_APP_COMPANION_SCREEN_IDLE_TIMEOUT_MS)
+    {
+        return true;
+    }
+
+    ESP_LOGI(TAG,
+             "Mood avatar drive denied: screen=%s inactive=%" PRIu32 " ms user_grace=%d",
+             screen_type_name(screen_type),
+             inactive_ms,
+             !user_grace_elapsed());
+    return false;
+}
+
 #else
 
 void app_companion_screen_policy_init(void) {}
@@ -752,6 +790,11 @@ bool app_companion_screen_policy_is_running(void)
 }
 
 bool app_companion_screen_policy_should_suppress_camera_preview(void)
+{
+    return false;
+}
+
+bool app_companion_screen_policy_can_mood_drive_avatar(void)
 {
     return false;
 }

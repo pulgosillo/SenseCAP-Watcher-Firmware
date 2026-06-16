@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "app_avatar_controller.h"
+#include "app_companion_screen_policy.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -15,12 +16,23 @@
 #define CONFIG_APP_COMPANION_MOOD_SHADOW_MODE 0
 #endif
 
+#ifndef CONFIG_APP_COMPANION_MOOD_DRIVES_AVATAR
+#define CONFIG_APP_COMPANION_MOOD_DRIVES_AVATAR 0
+#endif
+
+#ifndef CONFIG_APP_COMPANION_MOOD_AVATAR_MIN_UPDATE_INTERVAL_MS
+#define CONFIG_APP_COMPANION_MOOD_AVATAR_MIN_UPDATE_INTERVAL_MS 1000
+#endif
+
 static const char *TAG = "app_companion_mood";
 
 static app_companion_mood_t s_mood = APP_COMPANION_MOOD_IDLE;
 static bool s_initialized;
 static bool s_started;
 static bool s_person_present;
+static bool s_have_last_avatar_state;
+static app_avatar_state_t s_last_avatar_state;
+static int64_t s_last_avatar_update_us;
 static esp_timer_handle_t s_left_idle_timer;
 
 static const char *mood_name(app_companion_mood_t mood)
@@ -46,6 +58,31 @@ static const char *mood_name(app_companion_mood_t mood)
     }
 }
 
+static const char *avatar_state_name(app_avatar_state_t state)
+{
+    switch (state)
+    {
+        case APP_AVATAR_STATE_STANDBY:
+            return "STANDBY";
+        case APP_AVATAR_STATE_GREETING:
+            return "GREETING";
+        case APP_AVATAR_STATE_DETECTING:
+            return "DETECTING";
+        case APP_AVATAR_STATE_DETECTED:
+            return "DETECTED";
+        case APP_AVATAR_STATE_LISTENING:
+            return "LISTENING";
+        case APP_AVATAR_STATE_ANALYZING:
+            return "ANALYZING";
+        case APP_AVATAR_STATE_SPEAKING:
+            return "SPEAKING";
+        case APP_AVATAR_STATE_ERROR:
+            return "ERROR";
+        default:
+            return "UNKNOWN";
+    }
+}
+
 static bool mood_to_avatar_state(app_companion_mood_t mood, app_avatar_state_t *state)
 {
     switch (mood)
@@ -62,20 +99,75 @@ static bool mood_to_avatar_state(app_companion_mood_t mood, app_avatar_state_t *
         case APP_COMPANION_MOOD_ATTENTIVE:
             *state = APP_AVATAR_STATE_DETECTING;
             return true;
+        case APP_COMPANION_MOOD_SLEEPY:
+            *state = APP_AVATAR_STATE_STANDBY;
+            return true;
         case APP_COMPANION_MOOD_ERROR:
             *state = APP_AVATAR_STATE_ERROR;
             return true;
         case APP_COMPANION_MOOD_BUSY_MENU:
-        case APP_COMPANION_MOOD_SLEEPY:
         default:
             return false;
     }
 }
 
+static void maybe_drive_avatar(app_companion_mood_t mood)
+{
+    app_avatar_state_t avatar_state;
+    int64_t now_us;
+
+#if CONFIG_APP_COMPANION_MOOD_SHADOW_MODE
+    ESP_LOGI(TAG, "mood avatar drive disabled: shadow mode");
+    return;
+#endif
+
+#if !CONFIG_APP_COMPANION_MOOD_DRIVES_AVATAR
+    ESP_LOGI(TAG, "mood avatar drive disabled: config off");
+    return;
+#endif
+
+    if (!mood_to_avatar_state(mood, &avatar_state))
+    {
+        ESP_LOGI(TAG, "mood avatar skipped: busy menu");
+        return;
+    }
+
+    ESP_LOGI(TAG,
+             "mood avatar mapping: %s -> %s",
+             mood_name(mood),
+             avatar_state_name(avatar_state));
+
+    if (!app_companion_screen_policy_can_mood_drive_avatar())
+    {
+        ESP_LOGI(TAG, "mood avatar skipped: protected screen");
+        return;
+    }
+
+    if (s_have_last_avatar_state && s_last_avatar_state == avatar_state)
+    {
+        ESP_LOGI(TAG, "mood avatar skipped: same state");
+        return;
+    }
+
+    now_us = esp_timer_get_time();
+    if (s_last_avatar_update_us > 0 &&
+        now_us - s_last_avatar_update_us <
+            ((int64_t)CONFIG_APP_COMPANION_MOOD_AVATAR_MIN_UPDATE_INTERVAL_MS * 1000))
+    {
+        ESP_LOGI(TAG, "mood avatar skipped: min update interval");
+        return;
+    }
+
+    app_avatar_controller_set_state(avatar_state);
+    s_last_avatar_state = avatar_state;
+    s_have_last_avatar_state = true;
+    s_last_avatar_update_us = now_us;
+    ESP_LOGI(TAG, "mood avatar applied: %s", avatar_state_name(avatar_state));
+}
+
 static void apply_mood(app_companion_mood_t mood, const char *reason)
 {
     app_companion_mood_t previous = s_mood;
-    app_avatar_state_t avatar_state;
 
     s_mood = mood;
 
@@ -88,19 +180,7 @@ static void apply_mood(app_companion_mood_t mood, const char *reason)
         ESP_LOGI(TAG, "mood transition: %s -> %s reason=%s", mood_name(previous), mood_name(mood), reason);
     }
 
-#if CONFIG_APP_COMPANION_MOOD_SHADOW_MODE
-    ESP_LOGI(TAG, "shadow mode active; avatar not driven for mood=%s", mood_name(mood));
-#else
-    if (mood_to_avatar_state(mood, &avatar_state))
-    {
-        ESP_LOGI(TAG, "driving avatar from mood=%s state=%d", mood_name(mood), avatar_state);
-        app_avatar_controller_set_state(avatar_state);
-    }
-    else
-    {
-        ESP_LOGI(TAG, "mood=%s does not force avatar", mood_name(mood));
-    }
-#endif
+    maybe_drive_avatar(mood);
 }
 
 static void left_idle_timer_cb(void *arg)
@@ -161,6 +241,8 @@ void app_companion_mood_start(void)
     app_companion_mood_init();
     s_started = true;
     s_person_present = false;
+    s_have_last_avatar_state = false;
+    s_last_avatar_update_us = 0;
     stop_left_idle_timer();
     apply_mood(APP_COMPANION_MOOD_IDLE, "start");
 #endif

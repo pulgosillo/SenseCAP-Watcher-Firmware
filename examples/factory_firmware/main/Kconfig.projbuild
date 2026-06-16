@@ -66,6 +66,24 @@ menu "Factory Firmware Example Configuration"
             Logs mood transitions without driving the avatar controller. Disable only after
             validating that mood decisions match existing companion behavior.
 
+    config APP_COMPANION_MOOD_DRIVES_AVATAR
+        bool "Allow companion mood engine to drive avatar"
+        depends on APP_COMPANION_MOOD_ENGINE
+        default n
+        help
+            Allows the companion mood engine to request avatar states when shadow mode is disabled.
+            Keep disabled by default while screen and presence policies remain the validated owners
+            of avatar transitions.
+
+    config APP_COMPANION_MOOD_AVATAR_MIN_UPDATE_INTERVAL_MS
+        int "Companion mood avatar minimum update interval in milliseconds"
+        depends on APP_COMPANION_MOOD_ENGINE
+        default 1000
+        range 0 60000
+        help
+            Minimum interval between avatar state requests made by the companion mood engine.
+            The mood engine also suppresses repeated requests for the same avatar state.
+
     menuconfig APP_COMPANION_AUTORUN
         bool "Enable companion local task autorun"
         default n
