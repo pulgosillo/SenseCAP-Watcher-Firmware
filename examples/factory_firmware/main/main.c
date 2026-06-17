@@ -33,6 +33,9 @@
 #ifdef CONFIG_APP_COMPANION_EVENT_BUS
 #include "app_companion_events.h"
 #endif
+#ifdef CONFIG_APP_COMPANION_EVENT_REPORTER
+#include "app_companion_event_reporter.h"
+#endif
 #ifdef CONFIG_APP_COMPANION_AUTORUN
 #include "app_companion_autorun.h"
 #endif
@@ -190,6 +193,10 @@ void app_init(void)
     app_avatar_controller_init();
 #ifdef CONFIG_APP_COMPANION_EVENT_BUS
     app_companion_events_init();
+#endif
+#ifdef CONFIG_APP_COMPANION_EVENT_REPORTER
+    app_companion_event_reporter_init();
+    app_companion_event_reporter_start();
 #endif
     app_voice_interaction_init();
     app_wifi_init();

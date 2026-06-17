@@ -20,6 +20,7 @@ void app_companion_mood_init(void);
 void app_companion_mood_start(void);
 void app_companion_mood_on_event(app_companion_event_t event);
 app_companion_mood_t app_companion_mood_get(void);
+const char *app_companion_mood_to_string(app_companion_mood_t mood);
 
 #ifdef __cplusplus
 }

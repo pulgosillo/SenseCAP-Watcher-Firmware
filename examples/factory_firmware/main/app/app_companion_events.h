@@ -19,6 +19,7 @@ typedef enum {
 void app_companion_events_init(void);
 void app_companion_events_publish(app_companion_event_t event);
 void app_companion_events_publish_with_reason(app_companion_event_t event, const char *reason);
+const char *app_companion_event_to_string(app_companion_event_t event);
 
 #ifdef __cplusplus
 }

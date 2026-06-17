@@ -35,7 +35,7 @@ static app_avatar_state_t s_last_avatar_state;
 static int64_t s_last_avatar_update_us;
 static esp_timer_handle_t s_left_idle_timer;
 
-static const char *mood_name(app_companion_mood_t mood)
+const char *app_companion_mood_to_string(app_companion_mood_t mood)
 {
     switch (mood)
     {
@@ -134,7 +134,7 @@ static void maybe_drive_avatar(app_companion_mood_t mood)
 
     ESP_LOGI(TAG,
              "mood avatar mapping: %s -> %s",
-             mood_name(mood),
+             app_companion_mood_to_string(mood),
              avatar_state_name(avatar_state));
 
     if (!app_companion_screen_policy_can_mood_drive_avatar())
@@ -173,11 +173,11 @@ static void apply_mood(app_companion_mood_t mood, const char *reason)
 
     if (previous == mood)
     {
-        ESP_LOGI(TAG, "mood unchanged: %s reason=%s", mood_name(mood), reason);
+        ESP_LOGI(TAG, "mood unchanged: %s reason=%s", app_companion_mood_to_string(mood), reason);
     }
     else
     {
-        ESP_LOGI(TAG, "mood transition: %s -> %s reason=%s", mood_name(previous), mood_name(mood), reason);
+        ESP_LOGI(TAG, "mood transition: %s -> %s reason=%s", app_companion_mood_to_string(previous), app_companion_mood_to_string(mood), reason);
     }
 
     maybe_drive_avatar(mood);

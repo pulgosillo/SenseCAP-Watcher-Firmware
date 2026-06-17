@@ -44,11 +44,61 @@ menu "Factory Firmware Example Configuration"
 
     config APP_COMPANION_EVENT_BUS
         bool "Enable companion internal event bus"
-        default y if APP_COMPANION_AUTORUN || APP_COMPANION_SCREEN_POLICY || APP_COMPANION_MODE_BOOT
+        default y if APP_COMPANION_AUTORUN || APP_COMPANION_SCREEN_POLICY || APP_COMPANION_MODE_BOOT || APP_COMPANION_EVENT_REPORTER
         default n
         help
             Enables a lightweight internal companion event dispatcher used by companion policies.
             It logs companion events and can forward them to the mood engine when enabled.
+
+    config APP_COMPANION_EVENT_DEDUP
+        bool "Deduplicate companion event transitions"
+        depends on APP_COMPANION_EVENT_BUS
+        default y
+        help
+            Suppresses repeated companion state notifications at the event bus boundary so
+            downstream consumers receive meaningful transitions instead of duplicate state spam.
+
+    menuconfig APP_COMPANION_EVENT_REPORTER
+        bool "Enable companion HTTP event reporter"
+        select APP_COMPANION_EVENT_BUS
+        default n
+        help
+            Enqueues selected companion events and reports them to a local backend from a
+            dedicated FreeRTOS task. HTTP failures are logged and do not affect companion behavior.
+
+    if APP_COMPANION_EVENT_REPORTER
+        config APP_COMPANION_EVENT_REPORTER_URL
+            string "Companion event reporter backend URL"
+            default "http://192.168.0.18:8088/api/watcher/events"
+            help
+                HTTP endpoint that receives companion event JSON payloads.
+
+        config APP_COMPANION_EVENT_REPORTER_TIMEOUT_MS
+            int "Companion event reporter HTTP timeout in milliseconds"
+            default 1500
+            range 100 10000
+            help
+                Short timeout for each POST request so backend outages do not stall the reporter task.
+
+        config APP_COMPANION_EVENT_REPORTER_QUEUE_SIZE
+            int "Companion event reporter queue size"
+            default 8
+            range 1 32
+            help
+                Maximum number of pending event reports. New events are dropped when the queue is full.
+
+        config APP_COMPANION_EVENT_REPORTER_REPORT_STILL_PRESENT
+            bool "Report repeated still-present events"
+            default n
+            help
+                When enabled, reports APP_COMPANION_EVENT_PERSON_STILL_PRESENT events.
+
+        config APP_COMPANION_EVENT_REPORTER_REPORT_SUPPRESSED_ALARMS
+            bool "Report suppressed alarm events"
+            default n
+            help
+                When enabled, reports APP_COMPANION_EVENT_ALARM_SUPPRESSED events.
+    endif
 
     config APP_COMPANION_MOOD_ENGINE
         bool "Enable companion mood engine"

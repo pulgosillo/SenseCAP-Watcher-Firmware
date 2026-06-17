@@ -2,6 +2,7 @@ set(APP_DIR ./app)
 set(COMPANION_EVENT_MOOD_SRCS
     ${APP_DIR}/app_companion_events.c
     ${APP_DIR}/app_companion_mood.c
+    ${APP_DIR}/app_companion_event_reporter.c
 )
 file(GLOB_RECURSE APP_SRCS ${APP_DIR}/*.c)
 list(REMOVE_ITEM APP_SRCS ${COMPANION_EVENT_MOOD_SRCS})

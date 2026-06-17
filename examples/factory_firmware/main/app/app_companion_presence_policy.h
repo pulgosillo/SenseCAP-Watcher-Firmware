@@ -16,6 +16,7 @@ void app_companion_presence_policy_init(void);
 void app_companion_presence_policy_start(void);
 void app_companion_presence_policy_stop(void);
 void app_companion_presence_policy_on_detection(void);
+void app_companion_presence_dump_state(const char *reason);
 bool app_companion_presence_policy_should_allow_alert(void);
 bool app_companion_presence_policy_should_suppress_repeated_alarm(void);
 bool app_companion_presence_policy_is_person_present(void);
