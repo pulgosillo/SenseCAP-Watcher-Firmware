@@ -100,6 +100,82 @@ menu "Factory Firmware Example Configuration"
                 When enabled, reports APP_COMPANION_EVENT_ALARM_SUPPRESSED events.
     endif
 
+    menuconfig APP_COMPANION_ACTION_POLLER
+        bool "Enable companion HTTP action poller"
+        default n
+        help
+            Polls the local backend for pending companion actions from a dedicated
+            FreeRTOS task. Actions are logged and acknowledged; they do not execute
+            speech, display, LLM, camera, storage, model, or taskflow behavior.
+
+    if APP_COMPANION_ACTION_POLLER
+        config APP_COMPANION_ACTION_POLLER_URL
+            string "Companion action poller pending actions URL"
+            default "http://192.168.0.18:8088/api/watcher/actions/pending?device_id=sensecap-watcher"
+            help
+                HTTP endpoint used to fetch pending companion actions.
+
+        config APP_COMPANION_ACTION_POLLER_ACK_URL_BASE
+            string "Companion action poller acknowledgement URL base"
+            default "http://192.168.0.18:8088/api/watcher/actions"
+            help
+                Base HTTP URL used to acknowledge actions. The poller appends
+                /{action_id}/ack for each processed action.
+
+        config APP_COMPANION_ACTION_POLLER_DEVICE_ID
+            string "Companion action poller device id"
+            default "sensecap-watcher"
+            help
+                Device id included in acknowledgement JSON.
+
+        config APP_COMPANION_ACTION_POLLER_INTERVAL_MS
+            int "Companion action poller interval in milliseconds"
+            default 5000
+            range 1000 300000
+            help
+                Period between backend polls. Keep conservative so backend outages
+                do not create aggressive retry behavior.
+
+        config APP_COMPANION_ACTION_POLLER_START_DELAY_MS
+            int "Companion action poller startup delay in milliseconds"
+            default 15000
+            range 0 300000
+            help
+                Delay before the first backend poll so HTTP and JSON work does not
+                overlap the busiest part of firmware startup.
+
+        config APP_COMPANION_ACTION_POLLER_TASK_STACK_SIZE
+            int "Companion action poller task stack size"
+            default 12288
+            range 8192 32768
+            help
+                Stack allocated to the dedicated HTTP action poller task. HTTP client
+                and cJSON call paths require a conservative stack reserve.
+
+        config APP_COMPANION_ACTION_POLLER_TIMEOUT_MS
+            int "Companion action poller HTTP timeout in milliseconds"
+            default 1500
+            range 100 10000
+            help
+                Short timeout for GET and ACK requests so backend outages do not
+                affect UI, camera, taskflow, event bus, mood engine, or reporter flow.
+
+        config APP_COMPANION_ACTION_POLLER_MAX_ACTIONS
+            int "Companion action poller maximum actions per poll"
+            default 4
+            range 1 16
+            help
+                Maximum number of actions processed from one backend response.
+
+        config APP_COMPANION_ACTION_POLLER_APPLY_SET_MOOD
+            bool "Apply SET_MOOD actions"
+            default n
+            help
+                Reserved for opt-in mood/avatar integration. Keep disabled by default
+                so backend actions are logged and acknowledged without changing
+                validated companion behavior.
+    endif
+
     config APP_COMPANION_MOOD_ENGINE
         bool "Enable companion mood engine"
         depends on APP_COMPANION_EVENT_BUS

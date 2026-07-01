@@ -36,6 +36,9 @@
 #ifdef CONFIG_APP_COMPANION_EVENT_REPORTER
 #include "app_companion_event_reporter.h"
 #endif
+#ifdef CONFIG_APP_COMPANION_ACTION_POLLER
+#include "app_companion_action_poller.h"
+#endif
 #ifdef CONFIG_APP_COMPANION_AUTORUN
 #include "app_companion_autorun.h"
 #endif
@@ -197,6 +200,10 @@ void app_init(void)
 #ifdef CONFIG_APP_COMPANION_EVENT_REPORTER
     app_companion_event_reporter_init();
     app_companion_event_reporter_start();
+#endif
+#ifdef CONFIG_APP_COMPANION_ACTION_POLLER
+    app_companion_action_poller_init();
+    app_companion_action_poller_start();
 #endif
     app_voice_interaction_init();
     app_wifi_init();

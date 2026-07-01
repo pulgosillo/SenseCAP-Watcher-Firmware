@@ -3,6 +3,7 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_check.h"
+#include "esp_partition.h"
 
 #include "sensecap-watcher.h"
 
@@ -877,29 +878,78 @@ esp_err_t bsp_sdcard_deinit_default(void)
 esp_err_t bsp_spiffs_init(char *mount_point, size_t max_files)
 {
     static bool inited = false;
+
     if (inited)
     {
+        ESP_LOGI(TAG, "SPIFFS already initialized");
         return ESP_OK;
     }
+
+    const esp_partition_t *partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA,
+        ESP_PARTITION_SUBTYPE_DATA_SPIFFS,
+        "storage"
+    );
+
+    if (partition == NULL)
+    {
+        ESP_LOGE(TAG, "SPIFFS partition 'storage' not found");
+        return ESP_ERR_NOT_FOUND;
+    }
+
+    ESP_LOGI(TAG, "SPIFFS partition found: label=%s, address=0x%lx, size=0x%lx",
+        partition->label,
+        (unsigned long)partition->address,
+        (unsigned long)partition->size);
+
+    uint8_t spiffs_header[64] = {0};
+    esp_err_t read_ret = esp_partition_read(partition, 0, spiffs_header, sizeof(spiffs_header));
+
+    if (read_ret != ESP_OK)
+    {
+        ESP_LOGE(TAG, "Failed to read SPIFFS partition header: %s", esp_err_to_name(read_ret));
+    }
+    else
+    {
+        ESP_LOGI(TAG, "SPIFFS partition first 64 bytes:");
+        ESP_LOG_BUFFER_HEX(TAG, spiffs_header, sizeof(spiffs_header));
+    }
+
     esp_vfs_spiffs_conf_t conf = {
         .base_path = mount_point,
         .partition_label = "storage",
         .max_files = max_files,
         .format_if_mount_failed = false,
     };
-    esp_vfs_spiffs_register(&conf);
 
-    size_t total = 0, used = 0;
+    ESP_LOGI(TAG, "Mounting SPIFFS: base_path=%s, label=%s, max_files=%d",
+        conf.base_path,
+        conf.partition_label,
+        (int)conf.max_files);
+
+    esp_err_t ret = esp_vfs_spiffs_register(&conf);
+
+    if (ret != ESP_OK)
+    {
+        ESP_LOGE(TAG, "esp_vfs_spiffs_register failed: %s", esp_err_to_name(ret));
+        return ret;
+    }
+
+    size_t total = 0;
+    size_t used = 0;
     esp_err_t ret_val = esp_spiffs_info(conf.partition_label, &total, &used);
+
     if (ret_val != ESP_OK)
     {
         ESP_LOGE(TAG, "Failed to get SPIFFS partition information (%s)", esp_err_to_name(ret_val));
+        esp_vfs_spiffs_unregister(conf.partition_label);
+        return ret_val;
     }
-    else
-    {
-        ESP_LOGI(TAG, "Partition size: total: %d, used: %d", total, used);
-    }
-    return ret_val;
+
+    ESP_LOGI(TAG, "SPIFFS mounted: total=%d, used=%d", (int)total, (int)used);
+
+    inited = true;
+    return ESP_OK;
 }
 
 esp_err_t bsp_spiffs_init_default(void)
